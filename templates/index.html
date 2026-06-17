@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <script>document.documentElement.className='loading';</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bodega July</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+
+    <!-- PRELOADER -->
+    <div id="preloader" style="position:fixed;inset:0;width:100vw;height:100vh;background:#e9dffc;display:flex;align-items:center;justify-content:center;z-index:2147483647;">
+        <div class="preloader-contenido">
+            <img src="{{ url_for('static', filename='img/Caja.png') }}" class="caja-rebotando" alt="Cargando..." fetchpriority="high" style="width:200px;height:auto;">
+            <div class="sombra-caja"></div>
+            <p class="texto-carga">Cargando tu hogar<span>.</span><span>.</span><span>.</span></p>
+        </div>
+    </div>
+
+    <!-- OVERLAY PAGO -->
+    <div id="overlay-pago"></div>
+
+    <!-- MODAL DE PAGO -->
+    <div id="modal-pago" role="dialog" aria-modal="true" aria-label="Pago">
+      <div class="modal-pago-inner">
+        <div class="modal-pago-header">
+          <h2>Finalizar pedido</h2>
+          <button id="btn-cerrar-pago" aria-label="Cerrar">&#x2715;</button>
+        </div>
+
+        <div class="modal-pago-body">
+          <!-- columna izquierda: resumen del pedido -->
+          <div class="pago-resumen">
+            <h3>Tu pedido</h3>
+            <div id="pago-resumen-items"></div>
+            <div class="pago-total-row">
+              <span>Total a pagar</span>
+              <strong id="pago-total">S/ 0.00</strong>
+            </div>
+          </div>
+
+          <!-- columna derecha: elegir método -->
+          <div class="pago-metodos">
+            <h3>Seleccione su método de pago</h3>
+            <div class="metodos-grid">
+              <button class="metodo-btn" data-metodo="yape">
+               <img src="{{ url_for('static', filename='img/YAPE.png') }}" alt="Yape">
+
+                <span>Yape</span>
+              </button>
+              <button class="metodo-btn" data-metodo="plin">
+                   <img src="{{ url_for('static', filename='img/PLIN.png') }}" alt="Plin">
+                <span>Plin</span>   
+              </button>
+              <button class="metodo-btn" data-metodo="tarjeta">
+                <i class="fas fa-credit-card"></i>
+                <span>Tarjeta</span>
+              </button>
+              <button class="metodo-btn" data-metodo="efectivo">
+                <i class="fas fa-money-bill-wave"></i>
+                <span>Efectivo</span>
+              </button>
+            </div>
+            <div id="panel-detalle-pago"></div>
+          </div>
+        </div>
+
+        <div class="pago-direccion-wrap" style="padding:0 24px 16px">
+            <label style="font-size:12px;font-weight:600;color:#7b7391;display:block;margin-bottom:6px">📍 Dirección de entrega</label>
+            <input type="text" id="input-direccion" placeholder="Ej: Av. 22 de las Flores 123, SJL" style="width:100%;padding:10px 14px;border-radius:8px;border:1.5px solid #ddd5f7;font-size:13px;font-family:inherit;outline:none">
+            <p id="error-direccion" style="color:#ef4444;font-size:12px;margin-top:6px;font-weight:600"></p>
+          </div>
+          <div class="modal-pago-footer">
+          <button id="btn-confirmar-pago" class="btn-confirmar" disabled>
+            Confirmar pedido &#127881;
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST de confirmacion -->
+    <div id="toast-confirmacion" class="toast">
+      <span class="toast-texto"></span>
+    </div>
+
+    <!-- OVERLAY CARRITO -->
+    <div id="overlay-carrito"></div>
+
+    <!-- SIDEBAR CARRITO -->
+    <aside id="carrito-sidebar" aria-label="Carrito de compras">
+        <div class="carrito-header">
+            <h2>🛒 Tu carrito</h2>
+            <button id="btn-cerrar-carrito" aria-label="Cerrar carrito">✕</button>
+        </div>
+        <div id="carrito-lista"></div>
+        <div class="carrito-footer">
+            <div class="carrito-total-row">
+                <span>Total</span>
+                <span id="carrito-total">S/ 0.00</span>
+            </div>
+            <button class="btn-pagar">Proceder al pago →</button>
+        </div>
+    </aside>
+
+    <!-- NAV -->
+    <nav>
+        <div class="logo">
+            <h1>Bodega July</h1>
+        </div>
+
+        <div class="buscador">
+            <input type="text" placeholder="Buscar productos">
+        </div>
+
+        <ul>
+            <li><a href="#" data-seccion="hero" class="active">Inicio</a></li>
+            <li><a href="#" data-seccion="productos">Productos</a></li>
+            <li><a href="#" data-seccion="ofertas">Ofertas</a></li>
+
+            {% if nombre %}
+            <!-- Usuario logueado: dropdown de cuenta -->
+            <li class="cuenta-contenedor">
+                <button class="btn-cuenta">
+                    <i class="fas fa-user-circle"></i>
+                    <span>Hola, {{ nombre }}</span>
+                    <i class="fas fa-chevron-down chevron-cuenta"></i>
+                </button>
+                <div class="cuenta-dropdown">
+                    <div class="cuenta-dropdown-header">
+                        <i class="fas fa-user-circle" style="font-size:28px;color:#a78bde"></i>
+                        <div>
+                            <strong>{{ nombre }}</strong>
+                            <span>{{ session.get('rol','cliente') }}</span>
+                        </div>
+                    </div>
+                    {% if session.get('rol') == 'admin' %}
+                    <a href="/admin" class="cuenta-dropdown-item">
+                        <i class="fas fa-cog"></i> Panel admin
+                    </a>
+                    {% endif %}
+                    <a href="/logout" class="cuenta-dropdown-item cuenta-salir">
+                        <i class="fas fa-sign-out-alt"></i> Cerrar sesión
+                    </a>
+                </div>
+            </li>
+            {% else %}
+            <li>
+                <a href="/login" class="btn-login">Iniciar Sesión</a>
+            </li>
+            {% endif %}
+
+            <li class="carrito-contenedor">
+                <button class="btn-carrito" aria-label="Abrir carrito">
+                    <i class="fas fa-shopping-cart"></i>
+                </button>
+                <span class="carrito-badge" style="display:none">0</span>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- HERO -->
+    <section id="hero">
+        <button class="slider-arrow prev" aria-label="Anterior">&lsaquo;</button>
+
+        <div class="hero-contenido">
+            <span class="hero-tag">Todo lo que necesitas</span>
+            <h1>Todo para tu hogar,<br><span>en un solo lugar</span></h1>
+            <p>Compra rápido, fácil y sin salir de casa.</p>
+            <button class="btn-principal">Comprar ahora &rsaquo;</button>
+        </div>
+
+        <div class="hero-imagen">
+            <img src="{{ url_for('static', filename='img/Loader.png') }}" alt="Productos Bodega July" loading="eager">
+        </div>
+
+        <button class="slider-arrow next" aria-label="Siguiente">&rsaquo;</button>
+
+        <div class="slider-dots">
+            <span class="dot active"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+        </div>
+    </section>
+
+    <!-- MARCAS -->
+    <section id="marcas">
+        <h2>Marcas que confían en nosotros</h2>
+        <div class="marcas-wrapper">
+            <div class="marcas-slider" id="slider">
+                <img src="{{ url_for('static', filename='img/Coca-Cola.png') }}" alt="Coca Cola">
+                <img src="{{ url_for('static', filename='img/Gloria.png') }}" alt="Gloria">
+                <img src="{{ url_for('static', filename='img/Alicorp.png') }}" alt="Alicorp">
+                <img src="{{ url_for('static', filename='img/Laive.png') }}" alt="Laive">
+                <img src="{{ url_for('static', filename='img/Bimbo.png') }}" alt="Bimbo">
+                <img src="{{ url_for('static', filename='img/Field.png') }}" alt="Field">
+                <img src="{{ url_for('static', filename='img/Costeno.png') }}" alt="Costeño">
+                <img src="{{ url_for('static', filename='img/Elite.png') }}" alt="Elite">
+            </div>
+        </div>
+        <p class="marcas-sub">Trabajamos con las mejores marcas para ti</p>
+    </section>
+
+    <!-- OFERTAS -->
+    <section id="ofertas">
+        <div class="ofertas-header">
+            <div>
+                <span class="ofertas-tag"><i class="fas fa-bolt"></i> Ofertas de la semana</span>
+                <h2>Precios que no puedes perderte</h2>
+            </div>
+            <a href="#" class="ver-todos">Ver todas &rarr;</a>
+        </div>
+
+        <div class="ofertas-container">
+
+            <div class="oferta-card oferta-destacada">
+                <span class="oferta-badge">-25%</span>
+                <img src="{{ url_for('static', filename='img/Gaseosa.jpg') }}" alt="Gaseosa">
+                <div class="oferta-info">
+                    <h3>Gaseosa Coca-Cola 1.5L</h3>
+                    <div class="oferta-precios">
+                        <span class="precio-tachado">S/ 7.50</span>
+                        <span class="precio-oferta">S/ 5.60</span>
+                    </div>
+                    <span class="oferta-vence"><i class="fas fa-clock"></i> Vence el domingo</span>
+                </div>
+                <button class="btn-agregar-oferta" data-nombre="Gaseosa Coca-Cola 1.5L" data-precio="5.60" data-img="{{ url_for('static', filename='img/Gaseosa.jpg') }}">
+                    Agregar al carrito
+                </button>
+            </div>
+
+            <div class="oferta-card">
+                <span class="oferta-badge">-15%</span>
+                <img src="{{ url_for('static', filename='img/Snacks.jpg') }}" alt="Snacks">
+                <div class="oferta-info">
+                    <h3>Papas Lays 43g</h3>
+                    <div class="oferta-precios">
+                        <span class="precio-tachado">S/ 4.50</span>
+                        <span class="precio-oferta">S/ 3.80</span>
+                    </div>
+                    <span class="oferta-vence"><i class="fas fa-clock"></i> Vence el sábado</span>
+                </div>
+                <button class="btn-agregar-oferta" data-nombre="Papas Lays 43g" data-precio="3.80" data-img="{{ url_for('static', filename='img/Snacks.jpg') }}">
+                    Agregar al carrito
+                </button>
+            </div>
+
+            <div class="oferta-card">
+                <span class="oferta-badge">-20%</span>
+                <img src="{{ url_for('static', filename='img/Abarrotes.jpeg') }}" alt="Abarrotes">
+                <div class="oferta-info">
+                    <h3>Pack Abarrotes Básicos</h3>
+                    <div class="oferta-precios">
+                        <span class="precio-tachado">S/ 4.20</span>
+                        <span class="precio-oferta">S/ 3.35</span>
+                    </div>
+                    <span class="oferta-vence"><i class="fas fa-clock"></i> Vence el viernes</span>
+                </div>
+                <button class="btn-agregar-oferta" data-nombre="Pack Abarrotes Básicos" data-precio="3.35" data-img="{{ url_for('static', filename='img/Abarrotes.jpeg') }}">
+                    Agregar al carrito
+                </button>
+            </div>
+
+            <!-- Banner promo -->
+            <div class="oferta-promo-banner">
+                <div class="promo-texto">
+                    <span class="promo-tag">Promo especial</span>
+                    <h3>2x1 en bebidas<br>todos los martes</h3>
+                    <p>Solo con pedido por delivery</p>
+                </div>
+                <div class="promo-icono">🎉</div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- MÁS VENDIDOS -->
+    <section id="mas-vendidos" style="padding:60px 5% 20px">
+        <div class="productos-header">
+            <h2>🔥 Más Vendidos</h2>
+            <a href="#" class="ver-todos">Ver todos &rarr;</a>
+        </div>
+        <div class="ofertas-grid">
+            <div class="oferta-card-nueva">
+                <span class="badge-llama">🔥 Top</span>
+                <span class="badge-descuento-nuevo">-15%</span>
+                <img src="{{ url_for('static', filename='img/Gloria.png') }}" alt="Leche Gloria">
+                <div class="oferta-nueva-info">
+                    <h3>Leche Gloria</h3>
+                    <p>Entera 1L</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 5.50</span>
+                        <span class="precio-tachado-nuevo">S/ 6.50</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Leche Gloria" data-precio="5.50" data-img="{{ url_for('static', filename='img/Gloria.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+            <div class="oferta-card-nueva">
+                <span class="badge-llama">🔥 Top</span>
+                <span class="badge-descuento-nuevo">-10%</span>
+                <img src="{{ url_for('static', filename='img/Costeno.png') }}" alt="Arroz Costeño">
+                <div class="oferta-nueva-info">
+                    <h3>Arroz Costeño</h3>
+                    <p>Extra 1kg</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 4.20</span>
+                        <span class="precio-tachado-nuevo">S/ 4.70</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Arroz Costeño" data-precio="4.20" data-img="{{ url_for('static', filename='img/Costeno.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+            <div class="oferta-card-nueva">
+                <span class="badge-llama">🔥 Top</span>
+                <span class="badge-descuento-nuevo">-20%</span>
+                <img src="{{ url_for('static', filename='img/Coca-Cola.png') }}" alt="Coca Cola">
+                <div class="oferta-nueva-info">
+                    <h3>Coca Cola</h3>
+                    <p>1.5 L</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 3.90</span>
+                        <span class="precio-tachado-nuevo">S/ 4.90</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Coca Cola 1.5L" data-precio="3.90" data-img="{{ url_for('static', filename='img/Coca-Cola.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+            <div class="oferta-card-nueva">
+                <span class="badge-llama">🔥 Top</span>
+                <span class="badge-descuento-nuevo">-12%</span>
+                <img src="{{ url_for('static', filename='img/Bimbo.png') }}" alt="Pan Bimbo">
+                <div class="oferta-nueva-info">
+                    <h3>Pan Bimbo</h3>
+                    <p>Blanco Familiar</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 6.90</span>
+                        <span class="precio-tachado-nuevo">S/ 7.80</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Pan Bimbo" data-precio="6.90" data-img="{{ url_for('static', filename='img/Bimbo.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- RECOMENDADOS -->
+    <section id="recomendados" style="padding:20px 5% 60px">
+        <div class="productos-header">
+            <h2>⭐ Recomendados para ti</h2>
+            <a href="#" class="ver-todos">Ver todos &rarr;</a>
+        </div>
+        <div class="ofertas-grid">
+            <div class="oferta-card-nueva">
+                <span class="badge-estrella">⭐ Recomendado</span>
+                <span class="badge-descuento-nuevo">-8%</span>
+                <img src="{{ url_for('static', filename='img/Elite.png') }}" alt="Papel Elite">
+                <div class="oferta-nueva-info">
+                    <h3>Papel Higiénico</h3>
+                    <p>Elite Doble hoja 4 un</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 8.50</span>
+                        <span class="precio-tachado-nuevo">S/ 9.20</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Papel Higiénico Elite" data-precio="8.50" data-img="{{ url_for('static', filename='img/Elite.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+            <div class="oferta-card-nueva">
+                <span class="badge-estrella">⭐ Recomendado</span>
+                <span class="badge-descuento-nuevo">-10%</span>
+                <img src="{{ url_for('static', filename='img/Coca-Cola.png') }}" alt="Coca Cola">
+                <div class="oferta-nueva-info">
+                    <h3>Coca Cola</h3>
+                    <p>1.5 L</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 4.50</span>
+                        <span class="precio-tachado-nuevo">S/ 5.00</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Coca Cola 1.5L" data-precio="4.50" data-img="{{ url_for('static', filename='img/Coca-Cola.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+            <div class="oferta-card-nueva">
+                <span class="badge-estrella">⭐ Recomendado</span>
+                <span class="badge-descuento-nuevo">-15%</span>
+                <img src="{{ url_for('static', filename='img/Alicorp.png') }}" alt="Ajinomoto">
+                <div class="oferta-nueva-info">
+                    <h3>Ajinomoto</h3>
+                    <p>Sazón 454 g</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 6.70</span>
+                        <span class="precio-tachado-nuevo">S/ 7.90</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Ajinomoto Sazón" data-precio="6.70" data-img="{{ url_for('static', filename='img/Alicorp.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+            <div class="oferta-card-nueva">
+                <span class="badge-estrella">⭐ Recomendado</span>
+                <span class="badge-descuento-nuevo">-5%</span>
+                <img src="{{ url_for('static', filename='img/Field.png') }}" alt="Galletas Field">
+                <div class="oferta-nueva-info">
+                    <h3>Galletas Field</h3>
+                    <p>Pack 6 un</p>
+                    <div class="oferta-nueva-precios">
+                        <span class="precio-nuevo">S/ 2.80</span>
+                        <span class="precio-tachado-nuevo">S/ 2.95</span>
+                    </div>
+                </div>
+                <button class="btn-agregar-nuevo" data-nombre="Galletas Field" data-precio="2.80" data-img="{{ url_for('static', filename='img/Field.png') }}">
+                    Agregar al carrito 🛒
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- CATEGORÍAS -->
+    <section id="categorias">
+        <h2>Categorías</h2>
+        <div class="categorias-container">
+            <div class="categoria-card" title="Ver alimentos">
+                <span class="cat-icon icon-food"></span>
+                <div class="cat-info">
+                    <h3>Alimentos</h3>
+                    <a href="#">Ver más &rsaquo;</a>
+                </div>
+            </div>
+            <div class="categoria-card" title="Ver limpieza">
+                <span class="cat-icon icon-clean"></span>
+                <div class="cat-info">
+                    <h3>Limpieza</h3>
+                    <a href="#">Ver más &rsaquo;</a>
+                </div>
+            </div>
+            <div class="categoria-card" title="Ver bebidas">
+                <span class="cat-icon icon-drink"></span>
+                <div class="cat-info">
+                    <h3>Bebidas</h3>
+                    <a href="#">Ver más &rsaquo;</a>
+                </div>
+            </div>
+            <div class="categoria-card" title="Ver cuidado personal">
+                <span class="cat-icon icon-personal"></span>
+                <div class="cat-info">
+                    <h3>Cuidado personal</h3>
+                    <a href="#">Ver más &rsaquo;</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- PRODUCTOS -->
+    <section id="productos">
+        <div class="productos-header">
+            <h2>Productos Destacados</h2>
+            <a href="#" class="ver-todos">Ver todos &rarr;</a>
+        </div>
+
+        <!-- FILTROS POR CATEGORÍA -->
+        <div class="filtros-container">
+            <button class="filtro-btn activo" data-filtro="todos">
+                <i class="fas fa-th"></i> Todos
+            </button>
+            <button class="filtro-btn" data-filtro="bebidas">
+                <i class="fas fa-wine-bottle"></i> Bebidas
+            </button>
+            <button class="filtro-btn" data-filtro="snacks">
+                <i class="fas fa-cookie-bite"></i> Snacks
+            </button>
+            <button class="filtro-btn" data-filtro="alimentos">
+                <i class="fas fa-apple-alt"></i> Alimentos
+            </button>
+            <button class="filtro-btn" data-filtro="limpieza">
+                <i class="fas fa-spray-can"></i> Limpieza
+            </button>
+            <button class="filtro-btn" data-filtro="lacteos">
+                <i class="fas fa-cheese"></i> Lácteos
+            </button>
+        </div>
+
+        <div class="productos-container">
+            <div class="card" data-categoria="bebidas">
+                <button class="btn-favorito" title="Agregar a favoritos"><i class="fas fa-heart"></i></button>
+                <img src="{{ url_for('static', filename='img/Gaseosa.jpg') }}" alt="Gaseosa">
+                <div class="card-info">
+                    <h3>Gaseosas</h3>
+                    <div class="card-footer">
+                        <span class="precio">S/ 7.50</span>
+                        <button class="btn-agregar" aria-label="Agregar al carrito">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" data-categoria="snacks">
+                <button class="btn-favorito" title="Agregar a favoritos"><i class="fas fa-heart"></i></button>
+                <img src="{{ url_for('static', filename='img/Snacks.jpg') }}" alt="Snacks">
+                <div class="card-info">
+                    <h3>Papas Lays</h3>
+                    <div class="card-footer">
+                        <span class="precio">S/ 4.50</span>
+                        <button class="btn-agregar" aria-label="Agregar al carrito">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" data-categoria="alimentos">
+                <button class="btn-favorito" title="Agregar a favoritos"><i class="fas fa-heart"></i></button>
+                <img src="{{ url_for('static', filename='img/Abarrotes.jpeg') }}" alt="Abarrotes">
+                <div class="card-info">
+                    <h3>Abarrotes</h3>
+                    <div class="card-footer">
+                        <span class="precio">S/ 4.20</span>
+                        <button class="btn-agregar" aria-label="Agregar al carrito">+</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+      <div class="footer-body">
+
+        <!-- Marca -->
+        <div class="footer-marca">
+          <div class="footer-logo">Bodega July</div>
+          <p>Tu minimarket de confianza en San Juan de Lurigancho. Productos frescos y de calidad, directo a tu puerta.</p>
+          <div class="footer-sociales">
+            <a href="#" class="footer-social-btn" title="Facebook"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" class="footer-social-btn" title="Instagram"><i class="fab fa-instagram"></i></a>
+            <a href="#" class="footer-social-btn" title="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+            <a href="#" class="footer-social-btn" title="TikTok"><i class="fab fa-tiktok"></i></a>
+          </div>
+        </div>
+
+        <!-- Contacto -->
+        <div class="footer-col">
+          <h4>Contacto</h4>
+          <ul>
+            <li><i class="fas fa-phone-alt"></i> <span>+51 987 654 321</span></li>
+            <li><i class="fab fa-whatsapp"></i> <a href="https://wa.me/51987654321" target="_blank">Escríbenos por WhatsApp</a></li>
+            <li><i class="fas fa-envelope"></i> <a href="mailto:bodegajuly@gmail.com">bodegajuly@gmail.com</a></li>
+          </ul>
+        </div>
+
+        <!-- Ubicación -->
+        <div class="footer-col">
+          <h4>Ubicación</h4>
+          <ul>
+            <li><i class="fas fa-map-marker-alt"></i> <span>Av. 22 de las Flores, San Juan de Lurigancho, Lima</span></li>
+            <li><i class="fas fa-motorcycle"></i> <span>Delivery solo en SJL — 22 de las Flores y alrededores</span></li>
+          </ul>
+        </div>
+
+        <!-- Horarios -->
+        <div class="footer-col">
+          <h4>Horario</h4>
+          <ul>
+            <li><i class="fas fa-clock"></i> <span>Lunes a Sábado<br>7:00 am — 10:00 pm</span></li>
+            <li><i class="fas fa-clock"></i> <span>Domingos<br>8:00 am — 9:00 pm</span></li>
+          </ul>
+          <span class="horario-badge"><i class="fas fa-circle" style="font-size:7px"></i> Abierto ahora</span>
+        </div>
+
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 Bodega July &mdash; Todos los derechos reservados</span>
+        <span>Hecho con <i class="fas fa-heart" style="color:#ef4444;font-size:11px"></i> en SJL</span>
+      </div>
+    </footer>
+
+    <!-- Módulos JS -->
+    <script src="{{ url_for('static', filename='js/preloader.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/slider.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/marcas.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/ofertas.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/carrito.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/pago.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/buscador.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/nav.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/favoritos.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/categorias.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/filtros.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/productos-api.js') }}?v=8.0"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}?v=8.0"></script>
+</body>
+</html>
